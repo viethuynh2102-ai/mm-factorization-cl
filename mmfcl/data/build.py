@@ -1,6 +1,7 @@
 """cfg.data -> training dataset, collator, modality kinds and shared info."""
 from __future__ import annotations
 
+import json
 import os
 import random
 from dataclasses import dataclass, field
@@ -15,6 +16,7 @@ from .synthetic import SyntheticFactor
 from .tokenizer import build_tokenizer
 from .trifeature import load_trifeature
 
+IMAGE_TEXT = ("flickr30k", "coco_karpathy", "mmimdb")
 ZS_PROMPT_WORDS = ["a photo of a", "a picture of a", "an image of a", "car", "plane", "ship", "truck"]
 
 
@@ -54,10 +56,22 @@ def build_data(cfg) -> DataBundle:
         ds = load_trifeature("train", **tcfg)
         return DataBundle(_subsample(ds, d.get("max_train", 0), seed), Collator(), {"m1": "image", "m2": "image"},
                           {"native_size": tcfg.get("size", 64)})
-    if name in ("flickr30k",):
+    if name in IMAGE_TEXT:
         size = d.get("cache_size", 144)
         corpus = ImageTextCorpus(name, size)
         train_idx = corpus.indices("train")
+        if name == "coco_karpathy" and d.get("exclude_val2017", True):
+            # COCO 2017 re-splits the 2014 images: drop train images that are in val2017, which is
+            # used for SugarCrepe and the val2017 retrieval eval (prevents test leakage)
+            meta = os.path.join(paths.prepared_dir("coco_val2017"), "meta.json")
+            if os.path.exists(meta):
+                with open(meta, encoding="utf-8") as f:
+                    banned = set(json.load(f)["image_ids"])
+                before = len(train_idx)
+                train_idx = [i for i in train_idx if corpus.image_ids[i] not in banned]
+                print(f"[data] coco_karpathy: removed {before - len(train_idx)} train images that are in val2017")
+            else:
+                print("[data] warning: coco_val2017 not prepared - cannot exclude val2017 images from training")
         if d.get("max_train", 0):
             train_idx = sorted(random.Random(seed).sample(train_idx, min(d.max_train, len(train_idx))))
         tcfg = d.get("tokenizer", {})

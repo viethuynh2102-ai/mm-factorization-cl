@@ -61,7 +61,8 @@ def cifar_classes(name: str) -> List[str]:
 
 # --------------------------------------------------------------------------- image-text
 class ImageTextCorpus:
-    """Prepared Flickr30k / COCO cache: images (N,S,S,3) + list of captions per image."""
+    """Prepared Flickr30k / COCO / MM-IMDb cache: images (N,S,S,3) + list of captions per image
+    (+ optional `labels` (N,C) for MM-IMDb genres and `image_ids` for COCO)."""
 
     def __init__(self, name: str, image_size: int):
         root = paths.prepared_dir(name)
@@ -72,6 +73,9 @@ class ImageTextCorpus:
         self.filenames: List[str] = self.meta["filenames"]
         split = self.meta.get("split")
         self.split = split if split is not None else ["test"] * len(self.filenames)
+        self.image_ids = self.meta.get("image_ids")
+        lab = os.path.join(root, "labels.npy")
+        self.labels = np.load(lab) if os.path.exists(lab) else None
 
     def indices(self, split: str) -> List[int]:
         return [i for i, s in enumerate(self.split) if s == split]

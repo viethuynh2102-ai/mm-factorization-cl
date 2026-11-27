@@ -3,7 +3,9 @@
     knn:<cifar10|cifar100>         weighted kNN on frozen image backbone features
     linear:<cifar10|cifar100>      linear probe on frozen image backbone features
     zeroshot:<cifar10|cifar100>    prompt-ensemble zero-shot classification (image-text models)
-    retrieval:<flickr30k|coco>     R@1/5/10 both directions (Flickr30k 1k test, COCO val2017 5k)
+    retrieval:<flickr30k|coco|coco_karpathy>  R@1/5/10 both directions
+                                   (Flickr30k 1k test, COCO val2017 5k, COCO Karpathy 5k test)
+    mmimdb                         MM-IMDb genre multilabel linear probe on pair features (F1)
     aro                            VG-Relation / VG-Attribution  (+ image-blind baseline)
     sugarcrepe                     7 subsets (+ image-blind baseline)
     probe:synthetic                ridge R^2 per latent block + label accuracy
@@ -21,14 +23,15 @@ import torch
 from torch.utils.data import DataLoader
 
 from ..data.collate import Collator
-from ..data.datasets import ImageTextCorpus, RetrievalSet, cifar_classes, load_aro, load_cifar, load_sugarcrepe
+from ..data.datasets import (ArrayImageDataset, ImageTextCorpus, RetrievalSet, _Subset, cifar_classes, load_aro,
+                             load_cifar, load_sugarcrepe)
 from ..data.registry import SUGARCREPE_SUBSETS
 from ..data.trifeature import load_trifeature
 from ..losses import linear_cka, normalized_hsic
 from ..utils.misc import to_device
 from .metrics import (alignment, choice_accuracy, effective_rank, modality_gap, retrieval_metrics, spectrum,
                       uniformity)
-from .probes import knn_accuracy, linear_probe, ridge_r2
+from .probes import knn_accuracy, linear_probe, multilabel_probe, ridge_r2
 
 TEMPLATES = ["a photo of a {}.", "a picture of a {}.", "an image of a {}.", "a {} in the picture.", "a {}."]
 
@@ -102,8 +105,8 @@ class Evaluator:
     def _retrieval_set(self, name: str) -> RetrievalSet:
         key = f"ret:{name}"
         if key not in self._cache:
-            if name == "flickr30k":
-                c = self._corpus("flickr30k")
+            if name in ("flickr30k", "coco_karpathy", "mmimdb"):
+                c = self._corpus(name)
                 idx = c.indices("test")
             else:
                 c = self._corpus("coco_val2017")
@@ -119,8 +122,8 @@ class Evaluator:
             return self.bundle.source.dataset("test")
         if d.name == "trifeature":
             return load_trifeature("test", **d.get("trifeature", {}))
-        if d.name == "flickr30k":
-            rs = self._retrieval_set("flickr30k")
+        if d.name in ("flickr30k", "coco_karpathy", "mmimdb"):
+            rs = self._retrieval_set(d.name)
             first = {}
             for t, i in zip(rs.texts, rs.txt2img):
                 first.setdefault(int(i), t)
@@ -177,6 +180,28 @@ class Evaluator:
         macro = np.mean([acc[groups == g].mean().item() for g in np.unique(groups)])
         return {f"{prefix}_acc": acc.mean().item() * 100, f"{prefix}_macro": macro * 100,
                 f"{prefix}_blind": blind.mean().item() * 100}
+
+    def task_mmimdb(self, method, _=None):
+        """CoMM protocol: frozen (poster, plot) features -> linear multilabel probe, weighted-F1 on test."""
+        c = self._corpus("mmimdb")
+        if c.labels is None:
+            raise FileNotFoundError("mmimdb labels.npy missing - run prepare --datasets mmimdb")
+        fn = lambda mth, xs: mth.pair_features(xs)  # noqa: E731
+        feats, labels = {}, {}
+        for sp in ("train", "val", "test"):
+            idx = c.indices(sp)
+            mx = self.ecfg.get("max_mmimdb_items", 0)
+            idx = idx[:mx] if mx else idx
+            ds = _ImageCaptionPairs(ArrayImageDataset(_Subset(c.images, idx)), [c.captions[i][0] for i in idx])
+            feats[sp] = self.pair_outputs(method, ds, fn)
+            labels[sp] = torch.as_tensor(c.labels[idx])
+        out = {}
+        for feat in feats["train"]:
+            r = multilabel_probe(feats["train"][feat], labels["train"], feats["val"][feat], labels["val"],
+                                 feats["test"][feat], labels["test"], self.device,
+                                 epochs=self.ecfg.get("probe_epochs", 100))
+            out.update({f"mmimdb/{feat}/{k}": v * 100 for k, v in r.items()})
+        return out
 
     def task_aro(self, method, _=None):
         if not self.has_joint_space(method):
