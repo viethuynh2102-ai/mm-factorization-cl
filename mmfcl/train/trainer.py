@@ -70,7 +70,8 @@ class Trainer:
         st = torch.load(self.ckpt, map_location=self.device)
         self.method.load_state_dict(st["model"])
         self.opt.load_state_dict(st["opt"])
-        self.scaler.load_state_dict(st["scaler"])
+        if st.get("scaler") and self.scaler.is_enabled():  # empty when saved without fp16 (bf16 / fp32 / CPU)
+            self.scaler.load_state_dict(st["scaler"])
         self.start_epoch, self.step = st["epoch"] + 1, st["step"]
         print(f"[trainer] resumed from epoch {st['epoch'] + 1}/{self.epochs}")
 

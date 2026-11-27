@@ -77,4 +77,5 @@ _Chưa có kết quả._
     - CIFAR-100 cũng tải mất khoảng 20 phút (máy chủ toronto chậm).
 
   Phase 0 `seed=0` bắt đầu lúc 23:31.
-- 2026-11-28 00:10: phát hiện Phase 0 chạy ~8 phút/epoch (2 epoch trong 16 phút). Đã sửa AMP (bf16 bị emulate trên T4 → chuyển sang fp16) và chuyển CIFAR sang đọc từ bản copy local; đã chạy lại smoke test và qua. Cần: dừng cell Phase 0, chạy lại cell setup (`git pull`), rồi chạy lại Phase 0. Run cũ chưa có `last.pt`, nên sẽ bắt đầu lại từ đầu; `history.jsonl` cũ được tự động xoá.
+- 2026-11-28 00:10: phát hiện Phase 0 chạy ~8 phút/epoch (2 epoch trong 16 phút). Đã sửa AMP (bf16 bị emulate trên T4 → chuyển sang fp16) và chuyển CIFAR sang đọc từ bản copy local; đã chạy lại smoke test và qua. Cần: dừng cell Phase 0, chạy lại cell setup (`git pull`), rồi chạy lại Phase 0. Run cũ chưa có `last.pt`, nên sẽ bắt đầu lại từ đầu; `history.jsonl` cũ được tự động xoá. _(Đã lỗi thời, xem dòng 00:30.)_
+- 2026-11-28 00:30: run cũ vẫn chạy chậm (epoch 3→5 mất 24 phút) và đã lưu `last.pt` ở epoch 5 (00:11). Khi chạy lại bằng code mới, run sẽ **resume từ epoch 5**. Đã sửa lỗi resume: checkpoint lưu lúc GradScaler tắt (bf16) có state rỗng, load vào scaler fp16 sẽ lỗi; giờ bỏ qua state rỗng. Đã test resume và chạy được. **Push lên GitHub vẫn chờ bạn đăng nhập lại** (3 commit đang nằm ở máy).

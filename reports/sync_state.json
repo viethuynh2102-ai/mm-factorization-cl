@@ -7,9 +7,9 @@
     "phase0_simclr_cifar": "1fMOfr-U_pk31o7zOGHg3Ey6hB-_0gwt9"
   },
   "mirror_dir": ".cache/drive_outputs",
-  "last_check_utc": "2026-11-27T17:08:00Z",
+  "last_check_utc": "2026-11-27T17:28:00Z",
   "synced_results": {},
   "running": {
-    "phase0_simclr_cifar/seed=0": "started 16:31Z, ~8 min/epoch (bf16-emulation bug) -> restart needed"
+    "phase0_simclr_cifar/seed=0": "slow (bf16 emulation), last.pt at epoch 5 (17:11Z); restart after pull resumes"
   }
 }
