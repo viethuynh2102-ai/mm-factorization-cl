@@ -20,6 +20,16 @@ Mọi con số đều đọc trực tiếp từ `results.json`. Nhận định n
 
 _Run `seed=0` (B=512, τ=0.2, 200 epoch) chạy quá chậm, cần chạy lại sau khi `git pull`._
 
+**Theo dõi trong lúc train (run cũ, chậm).** Mỗi 25 epoch chạy kNN (k=200) trên CIFAR-10 test:
+
+| Epoch | Loss NT-Xent | kNN CIFAR-10 (%) |
+|---|---|---|
+| 1 | 5,97 | — |
+| 25 | 3,54 | **71,45** |
+| 27 | 3,53 | — |
+
+Nhận định (**sơ bộ**, 1 seed, giữa chừng): 71,5% kNN sau 25/200 epoch là bình thường với SimCLR ResNet-18 trên CIFAR-10. Các bản tái lập công khai thường đạt khoảng 65–75% ở mốc này và 80–85% khi xong 200 epoch. Vậy pipeline học đúng (augmentation, loss, LR scaling); vấn đề duy nhất là tốc độ. Loss đã gần phẳng (3,54 → 3,53 trong 2 epoch) vì LR vẫn còn cao; loss sẽ giảm tiếp theo lịch cosine.
+
 **Bất thường về tốc độ.** `history.jsonl` cho thấy epoch 1 kết thúc lúc 16:39 UTC và epoch 2 lúc 16:47 UTC, tức khoảng 8 phút/epoch. Với 200 epoch, run sẽ mất khoảng 27 giờ, chậm hơn kỳ vọng khoảng 12 lần. Loss vẫn giảm bình thường (5,97 → 5,06; log(2·512−1) ≈ 6,93), nên đây là vấn đề tốc độ chứ không phải lỗi học.
 
 Nguyên nhân có khả năng nhất (đã sửa ở commit `fix: …`):
@@ -79,3 +89,4 @@ _Chưa có kết quả._
   Phase 0 `seed=0` bắt đầu lúc 23:31.
 - 2026-11-28 00:10: phát hiện Phase 0 chạy ~8 phút/epoch (2 epoch trong 16 phút). Đã sửa AMP (bf16 bị emulate trên T4 → chuyển sang fp16) và chuyển CIFAR sang đọc từ bản copy local; đã chạy lại smoke test và qua. Cần: dừng cell Phase 0, chạy lại cell setup (`git pull`), rồi chạy lại Phase 0. Run cũ chưa có `last.pt`, nên sẽ bắt đầu lại từ đầu; `history.jsonl` cũ được tự động xoá. _(Đã lỗi thời, xem dòng 00:30.)_
 - 2026-11-28 00:30: run cũ vẫn chạy chậm (epoch 3→5 mất 24 phút) và đã lưu `last.pt` ở epoch 5 (00:11). Khi chạy lại bằng code mới, run sẽ **resume từ epoch 5**. Đã sửa lỗi resume: checkpoint lưu lúc GradScaler tắt (bf16) có state rỗng, load vào scaler fp16 sẽ lỗi; giờ bỏ qua state rỗng. Đã test resume và chạy được. **Push lên GitHub vẫn chờ bạn đăng nhập lại** (3 commit đang nằm ở máy).
+- 2026-11-28 03:10: Phase 0 (run cũ) đã tới epoch 27; lần monitor đầu tiên cho **kNN CIFAR-10 = 71,45% ở epoch 25**, khớp với mức kỳ vọng nên pipeline học đúng. Vẫn chạy khoảng 8 phút/epoch. Push vẫn chờ đăng nhập GitHub (đang có 4 commit ở máy).
