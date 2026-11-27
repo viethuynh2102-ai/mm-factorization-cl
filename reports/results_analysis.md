@@ -7,7 +7,7 @@ Mọi con số đều đọc trực tiếp từ `results.json`. Nhận định n
 
 | Phase | Exp | Số run xong | Trạng thái |
 |---|---|---|---|
-| Dữ liệu | `data/` | — | Đang tải CIFAR-10 (file `.part` 74/170 MB, lúc 22:31 ngày 27/11) |
+| Dữ liệu | `data/` | — | CIFAR-10 đã tải và cache xong (23:01); đang tải CIFAR-100 |
 | 0 | `phase0_simclr_cifar` | 0 | chưa có kết quả |
 | 1a | `phase1_synthetic` | 0 | chưa có kết quả |
 | 1b | `phase1_trifeature` | 0 | chưa có kết quả |
@@ -57,3 +57,4 @@ _Chưa có kết quả._
 ## Nhật ký cập nhật
 
 - 2026-11-27 22:4x: tạo file. Trên Drive mới có `data/raw/cifar10` (đang tải), `outputs/` còn trống.
+- 2026-11-27 23:12: CIFAR-10 xong (`prepared/cifar10`: train_x 153,6 MB, test_x 30,7 MB, classes.json). Tải từ cs.toronto.edu chậm (~95 KB/s, khoảng 30 phút cho 170 MB), nên CIFAR-100 sẽ mất thời gian tương tự. Chưa có run nào trong `outputs/`.

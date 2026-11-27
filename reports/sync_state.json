@@ -2,9 +2,10 @@
   "drive_folders": {
     "mmfcl": "1bN-wdCEypy7KBrHXzgRRsZSBg76cUhxK",
     "outputs": "1QIOiBTDmUyAwBrvV1SRSBEWbgIbWvx4i",
-    "data": "1Fdg9g80W17oG8WMMrH0aKfHW6J01HU7q"
+    "data": "1Fdg9g80W17oG8WMMrH0aKfHW6J01HU7q",
+    "prepared": "196WOg8K-L0WzJf1FefGff59qI6SUXJet"
   },
   "mirror_dir": ".cache/drive_outputs",
-  "last_check_utc": "2026-11-27T15:40:00Z",
+  "last_check_utc": "2026-11-27T16:12:00Z",
   "synced_results": {}
 }
