@@ -1,0 +1,43 @@
+# Phase 2 - image-text pretraining from scratch on Flickr30k (29k train images x 5 captions)
+# eval: Flickr30k 1k / COCO val2017 5k retrieval, CIFAR zero-shot + linear probe, ARO, SugarCrepe,
+#       modality gap / effective rank, shared-unique independence
+_base_: base.yaml
+exp_name: phase2_flickr30k
+data:
+  name: flickr30k
+  cache_size: 144
+  tokenizer: {name: word, min_freq: 2, max_len: 48}
+  text:
+    cross: none             # none | eda | multi_caption | rewrite
+    views: eda              # text views for intra-modal / CoMM / FactorCL x'
+    n_views: 2
+    hard_negatives: false   # NegCLIP-style rule-based negatives
+    eda: {p_del: 0.1, p_swap: 0.1, p_mask: 0.1}
+    rewrite_file: null      # json {filename: [rewrites]} (LaCLIP-style LLM rewrites)
+  mixgen: {enabled: false, ratio: 0.25, lam: 0.5}
+model:
+  image_size: 128
+  encoders:
+    m1: {name: resnet18}
+    m2: {name: text_transformer, width: 256, layers: 4, heads: 4, max_len: 48}
+method:
+  name: clip
+  embed_dim: 256
+  tau: 0.07
+augment:
+  m1: {cross: light, self: simclr, unique: unique, fused: simclr}
+trainer:
+  epochs: 30
+  batch_size: 256
+  warmup_epochs: 2
+  save_every: 1
+  eval_every: 10
+optim:
+  name: adamw
+  lr: 5.0e-4
+  weight_decay: 0.1
+eval:
+  tasks: [retrieval:flickr30k, retrieval:coco, zeroshot:cifar10, zeroshot:cifar100,
+          linear:cifar10, linear:cifar100, aro, sugarcrepe, geometry, independence]
+  monitor_tasks: [retrieval:flickr30k]
+  probe_epochs: 50

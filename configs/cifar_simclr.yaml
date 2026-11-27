@@ -1,0 +1,29 @@
+# Phase 0 - reproduce SimCLR on CIFAR-10 (ResNet-18, CIFAR stem) + batch / temperature ablations (L1, L2)
+_base_: base.yaml
+exp_name: phase0_simclr_cifar
+data:
+  name: cifar10
+model:
+  image_size: 32
+  encoders:
+    m1: {name: resnet18, cifar_stem: true}
+method:
+  name: simclr
+  tau: 0.2
+  head: {layers: 2, hidden: 2048, out_dim: 128}
+augment:
+  m1: {self: simclr_cifar}
+trainer:
+  epochs: 200
+  batch_size: 512
+  warmup_epochs: 10
+  save_every: 5
+  eval_every: 25
+optim:
+  name: sgd
+  lr: 0.06               # x batch/256 (linear scaling) -> fair batch-size sweep
+  scale_lr: true
+  weight_decay: 5.0e-4
+eval:
+  tasks: [knn:cifar10, linear:cifar10, geometry]
+  monitor_tasks: [knn:cifar10]

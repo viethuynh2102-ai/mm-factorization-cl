@@ -1,0 +1,25 @@
+# Shared defaults. Every experiment config sets `_base_: base.yaml`.
+seed: 0
+device: auto
+output_root: null          # null -> $MMFCL_OUT or /content/drive/MyDrive/mmfcl/outputs
+trainer:
+  epochs: 100
+  batch_size: 256
+  num_workers: 2
+  amp: auto                # fp16 on T4/V100, bf16 on A100/L4, off on CPU
+  grad_clip: 0.0
+  log_every: 50
+  save_every: 5            # checkpoint (resume after a Colab disconnect)
+  eval_every: 0            # run eval.monitor_tasks every N epochs (0 = never)
+  warmup_epochs: 5
+  keep_checkpoint: true
+optim:
+  name: adamw
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  final_lr_ratio: 0.0
+eval:
+  batch_size: 512
+  probe_epochs: 100
+  tasks: []
+  monitor_tasks: []

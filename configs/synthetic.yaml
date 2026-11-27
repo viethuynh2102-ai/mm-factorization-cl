@@ -1,0 +1,30 @@
+# Phase 1a - FactorCL-style synthetic data with ground-truth shared / unique latents
+#   data.synthetic.label: balanced | redundant | unique   (how much of the label is R vs U)
+_base_: base.yaml
+exp_name: phase1_synthetic
+data:
+  name: synthetic
+  gen_seed: 0
+  synthetic: {n_train: 20000, n_test: 5000, dim_x: 100, d_shared: 10, d_irr: 10, d_unique: 10, noise: 0.1, label: balanced}
+model:
+  encoders:
+    m1: {name: mlp, hidden: 512, out_dim: 128, layers: 3}
+    m2: {name: mlp, hidden: 512, out_dim: 128, layers: 3}
+method:
+  name: clip
+  embed_dim: 64
+  shared_dim: 64
+  unique_dim: 64
+  proj_dim: 128
+augment:
+  m1: {cross: light, self: noise, unique: light, fused: noise}
+  m2: {cross: light, self: noise, unique: light, fused: noise}
+trainer:
+  epochs: 100
+  batch_size: 256
+  warmup_epochs: 2
+  save_every: 25
+  num_workers: 0
+eval:
+  tasks: [probe:synthetic, geometry, independence]
+  probe_epochs: 100

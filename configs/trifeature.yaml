@@ -1,0 +1,35 @@
+# Phase 1b - Bimodal Trifeature: probes for R (shape), U (texture), S (texture1 x color2)
+# CoMM protocol: the same SimCLR augmentation on both modalities for every method;
+# hue jitter / blur off so colour (needed for S) is not destroyed.
+_base_: base.yaml
+exp_name: phase1_trifeature
+data:
+  name: trifeature
+  trifeature: {n_train: 10000, n_test: 4096, size: 64, seed: 0, shortcut_bits: 0}
+model:
+  image_size: 64
+  encoders:
+    m1: {name: convnet, width: 64, out_dim: 512}
+    m2: {name: convnet, width: 64, out_dim: 512}
+method:
+  name: clip
+  embed_dim: 256
+augment:
+  m1:
+    cross: {preset: simclr, hue: 0.0, blur_p: 0.0}
+    self: {preset: simclr, hue: 0.0, blur_p: 0.0}
+    fused: {preset: simclr, hue: 0.0, blur_p: 0.0}
+    unique: unique
+  m2:
+    cross: {preset: simclr, hue: 0.0, blur_p: 0.0}
+    self: {preset: simclr, hue: 0.0, blur_p: 0.0}
+    fused: {preset: simclr, hue: 0.0, blur_p: 0.0}
+    unique: unique
+trainer:
+  epochs: 100
+  batch_size: 256
+  warmup_epochs: 5
+  save_every: 10
+eval:
+  tasks: [probe:trifeature, geometry, independence]
+  probe_epochs: 100
