@@ -10,6 +10,9 @@ Only datasets that fit a Colab + Google Drive (15 GB free) budget are included:
   coco_val2017  COCO 5k retrieval (val2017) + SugarCrepe images   ~1 GB raw
   aro           VG-Relation / VG-Attribution (compositionality)   ~1 GB raw
   sugarcrepe    7 hard-negative subsets (json, images = COCO)     <5 MB
+  coco_karpathy Phase 2 pretraining on COCO 2014, Karpathy split    ~20 GB raw (+~8 GB cache)
+                (113k train / 5k val / 5k test) + standard 5k retrieval
+  mmimdb        Phase 4 synergy: poster + plot, 23-genre multilabel  8.7 GB raw (+~1.6 GB cache)
 
 Synthetic Gaussian (FactorCL-style) and Bimodal Trifeature are generated in code:
 no download.
@@ -57,6 +60,22 @@ DATASETS = {
             {"name": "vgr_vga_images.zip", "sources": ["1qaPlrwhGNMrR3a11iopZUT_GPP_LrgP9"]},
         ],
     },
+    "coco_karpathy": {
+        # Karpathy split as distributed by BLIP (Salesforce); the train json has one entry per caption
+        "files": [
+            {"name": "coco_karpathy_train.json",
+             "sources": ["https://storage.googleapis.com/sfr-vision-language-research/datasets/coco_karpathy_train.json"]},
+            {"name": "coco_karpathy_val.json",
+             "sources": ["https://storage.googleapis.com/sfr-vision-language-research/datasets/coco_karpathy_val.json"]},
+            {"name": "coco_karpathy_test.json",
+             "sources": ["https://storage.googleapis.com/sfr-vision-language-research/datasets/coco_karpathy_test.json"]},
+            {"name": "train2014.zip", "sources": ["http://images.cocodataset.org/zips/train2014.zip"]},
+            {"name": "val2014.zip", "sources": ["http://images.cocodataset.org/zips/val2014.zip"]},
+        ],
+    },
+    "mmimdb": {
+        "files": [{"name": "mmimdb.tar.gz", "sources": ["https://archive.org/download/mmimdb/mmimdb.tar.gz"]}],
+    },
     "sugarcrepe": {
         "files": [
             {"name": f"{s}.json",
@@ -68,3 +87,8 @@ DATASETS = {
 }
 
 SUGARCREPE_SUBSETS = ["add_att", "add_obj", "replace_att", "replace_obj", "replace_rel", "swap_att", "swap_obj"]
+
+# the 23 genres used by Arevalo et al. (2017) / CoMM for MM-IMDb
+MMIMDB_GENRES = ["Drama", "Comedy", "Romance", "Thriller", "Crime", "Action", "Adventure", "Horror", "Documentary",
+                 "Mystery", "Sci-Fi", "Fantasy", "Family", "Biography", "War", "History", "Music", "Animation",
+                 "Musical", "Western", "Sport", "Short", "Film-Noir"]

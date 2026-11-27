@@ -31,7 +31,7 @@ import numpy as np
 from ..utils import paths
 from ..utils.misc import dump_json
 from .download import fetch
-from .registry import DATASETS, SUGARCREPE_SUBSETS
+from .registry import DATASETS, MMIMDB_GENRES, SUGARCREPE_SUBSETS
 
 
 # --------------------------------------------------------------------------- images
@@ -54,38 +54,62 @@ def _load_from_zip(args):
     out = np.zeros((len(members), size, size, 3), dtype=np.uint8)
     with zipfile.ZipFile(zip_path) as z:
         for i, m in enumerate(members):
-            img = Image.open(io.BytesIO(z.read(m)))
-            if boxes is not None:
-                x, y, w, h = boxes[i]
-                img = img.crop((x, y, x + max(w, 1), y + max(h, 1)))
-            out[i] = resize_center_crop(img, size)
+            try:
+                img = Image.open(io.BytesIO(z.read(m)))
+                if boxes is not None:
+                    x, y, w, h = boxes[i]
+                    img = img.crop((x, y, x + max(w, 1), y + max(h, 1)))
+                out[i] = resize_center_crop(img, size)
+            except Exception as e:  # corrupt image -> black, keep going
+                print(f"[prepare] warning: could not decode {m}: {e!r}")
     return out
 
 
-def images_from_zip(zip_path: str, members: Sequence[str], size: int, out_path: str,
+def images_from_zip(zip_path, members: Sequence[str], size: int, out_path: str,
                     boxes: Optional[Sequence] = None, workers: int = 0, chunk: int = 256) -> None:
-    """Decode `members` of a zip into an (N,S,S,3) uint8 .npy (written chunk by chunk)."""
+    """Decode zip members into an (N,S,S,3) uint8 .npy.
+
+    `zip_path` is one path, or a list with one zip path per member (e.g. COCO train2014 +
+    val2014). The array is written on local disk and copied to `out_path` (Drive) at the end.
+    """
     n = len(members)
-    tmp = out_path + ".part.npy"
+    zips = [zip_path] * n if isinstance(zip_path, str) else list(zip_path)
+    tmp = os.path.join(paths.local_root(), "tmp", os.path.basename(out_path) + ".part.npy")
+    os.makedirs(os.path.dirname(tmp), exist_ok=True)
     arr = np.lib.format.open_memmap(tmp, mode="w+", dtype=np.uint8, shape=(n, size, size, 3))
-    jobs = []
-    for s in range(0, n, chunk):
-        jobs.append((zip_path, list(members[s:s + chunk]), size,
-                     None if boxes is None else list(boxes[s:s + chunk])))
+    jobs, starts, s = [], [], 0
+    while s < n:  # chunks never straddle two zips
+        e = s
+        while e < n and e - s < chunk and zips[e] == zips[s]:
+            e += 1
+        jobs.append((zips[s], list(members[s:e]), size, None if boxes is None else list(boxes[s:e])))
+        starts.append(s)
+        s = e
     workers = workers or max(1, (os.cpu_count() or 2))
     from tqdm.auto import tqdm
 
     with ProcessPoolExecutor(max_workers=workers) as ex:
-        for j, block in enumerate(tqdm(ex.map(_load_from_zip, jobs), total=len(jobs), desc=os.path.basename(out_path))):
-            arr[j * chunk: j * chunk + len(block)] = block
+        for st, block in tqdm(zip(starts, ex.map(_load_from_zip, jobs)), total=len(jobs),
+                              desc=os.path.basename(out_path)):
+            arr[st: st + len(block)] = block
     arr.flush()
     del arr
-    os.replace(tmp, out_path)
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    if os.path.abspath(tmp) != os.path.abspath(out_path):
+        shutil.copyfile(tmp, out_path + ".part")
+        os.replace(out_path + ".part", out_path)
+        os.remove(tmp)
 
 
 def _to_local(path: str) -> str:
     """Big archives are copied from Drive to local disk before random-access decoding."""
     return paths.local_copy(path)
+
+
+def _drop_local(local_path: str, original: str) -> None:
+    """Free Colab local disk after a dataset is cached (the archive stays on Drive)."""
+    if os.path.abspath(local_path) != os.path.abspath(original) and os.path.exists(local_path):
+        os.remove(local_path)
 
 
 def _basename_index(names: Sequence[str]) -> dict:
@@ -153,6 +177,7 @@ def prepare_flickr30k(size: int, delete_raw: bool = False) -> None:
         index = _basename_index(z.namelist())
     members = [index[fn] for fn in filenames]
     images_from_zip(zip_local, members, size, img_path)
+    _drop_local(zip_local, os.path.join(rd, "flickr30k-images.zip"))
     dump_json({"filenames": filenames, "captions": captions, "split": split}, os.path.join(out, "meta.json"))
     if delete_raw:
         os.remove(os.path.join(rd, "flickr30k-images.zip"))
@@ -179,6 +204,7 @@ def prepare_coco_val2017(size: int) -> None:
     with zipfile.ZipFile(zip_local) as z:
         index = _basename_index(z.namelist())
     images_from_zip(zip_local, [index[f] for f in filenames], size, img_path)
+    _drop_local(zip_local, os.path.join(rd, "val2017.zip"))
     dump_json({"filenames": filenames, "image_ids": image_ids,
                "captions": [caps[i] for i in image_ids]}, os.path.join(out, "meta.json"))
     print(f"[prepare] coco_val2017 -> {out}  ({len(filenames)} images)")
@@ -214,6 +240,7 @@ def prepare_aro(size: int, max_items: int = 5000, seed: int = 0) -> None:
                  "group": it.get("relation_name") or "_".join(it.get("attributes", []))} for it in items]
         dump_json(meta, meta_path)
         print(f"[prepare] aro/{subset} -> {img_path} ({len(items)} items)")
+    _drop_local(zip_local, os.path.join(rd, "vgr_vga_images.zip"))
 
 
 def prepare_sugarcrepe(size: int) -> None:
@@ -226,6 +253,119 @@ def prepare_sugarcrepe(size: int) -> None:
     print(f"[prepare] sugarcrepe -> {out}")
 
 
+def prepare_coco_karpathy(size: int, delete_raw: bool = False) -> None:
+    """COCO 2014 with the Karpathy split: train (incl. restval) 113,287 / val 5,000 / test 5,000."""
+    out = paths.prepared_dir("coco_karpathy")
+    img_path = os.path.join(out, f"images_{size}.npy")
+    if os.path.exists(img_path) and os.path.exists(os.path.join(out, "meta.json")):
+        print("[prepare] coco_karpathy ready")
+        return
+    rd = download("coco_karpathy")
+    os.makedirs(out, exist_ok=True)
+    filenames, captions, split = [], [], []
+    with open(os.path.join(rd, "coco_karpathy_train.json"), encoding="utf-8") as f:
+        train = json.load(f)  # one entry per caption: {image, caption, image_id}
+    pos = {}
+    for e in train:
+        if e["image"] not in pos:
+            pos[e["image"]] = len(filenames)
+            filenames.append(e["image"])
+            captions.append([])
+            split.append("train")
+        captions[pos[e["image"]]].append(e["caption"].strip())
+    for sp in ("val", "test"):
+        with open(os.path.join(rd, f"coco_karpathy_{sp}.json"), encoding="utf-8") as f:
+            for e in json.load(f):  # {image, caption: [..]}
+                filenames.append(e["image"])
+                captions.append([c.strip() for c in e["caption"]])
+                split.append(sp)
+    zips = {}
+    for name in ("train2014", "val2014"):
+        local = _to_local(os.path.join(rd, f"{name}.zip"))
+        with zipfile.ZipFile(local) as z:
+            zips[name] = (local, _basename_index(z.namelist()))
+    order = sorted(range(len(filenames)), key=lambda i: filenames[i].split("/")[0])  # group by zip (stable)
+    members = [zips[filenames[i].split("/")[0]][1][os.path.basename(filenames[i])] for i in order]
+    zip_of = [zips[filenames[i].split("/")[0]][0] for i in order]
+    filenames, captions, split = [filenames[i] for i in order], [captions[i] for i in order], [split[i] for i in order]
+    images_from_zip(zip_of, members, size, img_path)
+    for name in ("train2014", "val2014"):
+        _drop_local(zips[name][0], os.path.join(rd, f"{name}.zip"))
+    image_ids = [int(os.path.splitext(fn)[0].split("_")[-1]) for fn in filenames]
+    dump_json({"filenames": filenames, "image_ids": image_ids, "captions": captions, "split": split},
+              os.path.join(out, "meta.json"))
+    if delete_raw:
+        for name in ("train2014", "val2014"):
+            os.remove(os.path.join(rd, f"{name}.zip"))
+    n = {s: split.count(s) for s in ("train", "val", "test")}
+    print(f"[prepare] coco_karpathy -> {out}  {n}")
+
+
+def prepare_mmimdb(size: int, delete_raw: bool = False) -> None:
+    """MM-IMDb (Arevalo et al. 2017): poster + plot, 23-genre multilabel, train/dev/test from split.json."""
+    from PIL import Image
+
+    out = paths.prepared_dir("mmimdb")
+    img_path = os.path.join(out, f"images_{size}.npy")
+    if os.path.exists(img_path) and os.path.exists(os.path.join(out, "meta.json")):
+        print("[prepare] mmimdb ready")
+        return
+    rd = download("mmimdb")
+    os.makedirs(out, exist_ok=True)
+    tar_local = _to_local(os.path.join(rd, "mmimdb.tar.gz"))
+    images, info, split_ids = {}, {}, None
+    from tqdm.auto import tqdm
+
+    with tarfile.open(tar_local, "r:gz") as t:  # sequential stream (no random access in .tar.gz)
+        for m in tqdm(t, desc="mmimdb.tar.gz", unit=" files"):
+            if not m.isfile():
+                continue
+            base = os.path.basename(m.name)
+            stem, ext = os.path.splitext(base)
+            data = t.extractfile(m).read()
+            if base == "split.json":
+                split_ids = json.loads(data)
+            elif ext == ".json":
+                j = json.loads(data)
+                plots = j.get("plot") or j.get("plot outline") or [j.get("title", "")]
+                plots = [plots] if isinstance(plots, str) else plots
+                info[stem] = {"plots": [p.split("::")[0].strip() for p in plots][:5], "genres": j.get("genres", [])}
+            elif ext in (".jpeg", ".jpg"):
+                try:
+                    images[stem] = resize_center_crop(Image.open(io.BytesIO(data)), size)
+                except Exception as e:
+                    print(f"[prepare] warning: poster {base}: {e!r}")
+    if split_ids is None:
+        raise RuntimeError("split.json not found in mmimdb.tar.gz")
+    _drop_local(tar_local, os.path.join(rd, "mmimdb.tar.gz"))
+    ids, split = [], []
+    for sp, name in (("train", "train"), ("dev", "val"), ("test", "test")):
+        for i in split_ids[sp]:
+            if i in info:
+                ids.append(i)
+                split.append(name)
+    missing = sum(i not in images for i in ids)
+    blank = np.zeros((size, size, 3), np.uint8)
+    tmp = os.path.join(paths.local_root(), "tmp", os.path.basename(img_path))
+    os.makedirs(os.path.dirname(tmp), exist_ok=True)
+    np.save(tmp, np.stack([images.get(i, blank) for i in ids]))
+    shutil.copyfile(tmp, img_path)
+    os.remove(tmp)
+    g2i = {g: k for k, g in enumerate(MMIMDB_GENRES)}
+    labels = np.zeros((len(ids), len(MMIMDB_GENRES)), np.uint8)
+    for r, i in enumerate(ids):
+        for g in info[i]["genres"]:
+            if g in g2i:
+                labels[r, g2i[g]] = 1
+    np.save(os.path.join(out, "labels.npy"), labels)
+    dump_json({"filenames": ids, "captions": [info[i]["plots"] for i in ids], "split": split,
+               "genres": MMIMDB_GENRES}, os.path.join(out, "meta.json"))
+    if delete_raw:
+        os.remove(os.path.join(rd, "mmimdb.tar.gz"))
+    n = {s: split.count(s) for s in ("train", "val", "test")}
+    print(f"[prepare] mmimdb -> {out}  {n}  (missing posters: {missing})")
+
+
 def prepare(names: List[str], size: int = 144, delete_raw: bool = False, aro_max_items: int = 5000) -> None:
     for n in names:
         if n in ("cifar10", "cifar100"):
@@ -234,6 +374,10 @@ def prepare(names: List[str], size: int = 144, delete_raw: bool = False, aro_max
             prepare_flickr30k(size, delete_raw)
         elif n == "coco_val2017":
             prepare_coco_val2017(size)
+        elif n == "coco_karpathy":
+            prepare_coco_karpathy(size, delete_raw)
+        elif n == "mmimdb":
+            prepare_mmimdb(size, delete_raw)
         elif n == "aro":
             prepare_aro(size, aro_max_items)
         elif n == "sugarcrepe":
