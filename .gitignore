@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.cache/
+data/
+outputs/
+runs/
+*.npy
+*.pt
+*.zip
+*.tar.gz
+.env

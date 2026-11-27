@@ -1,0 +1,13 @@
+torch>=2.1
+torchvision>=0.16
+numpy
+pyyaml
+pillow
+tqdm
+pandas
+matplotlib
+gdown>=5.1
+huggingface_hub  # fallback downloader for HF-hosted files
+# optional
+# timm           # ViT image encoder (model.encoders.m1.name=vit_small)
+# transformers   # BERT tokenizer (data.tokenizer.name=bert)
