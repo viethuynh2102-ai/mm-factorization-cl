@@ -30,8 +30,9 @@ mmfcl/
                 ridge R² trên latent, modality gap, alignment/uniformity, effective rank, CKA/HSIC
   experiments/  mi_check (L8), aggregate (mean ± std theo seed)
   run.py        một run;  sweep.py  quét lưới (mỗi run một subprocess, bỏ qua run đã xong)
-configs/        base, cifar_simclr (Phase 0), synthetic, trifeature (Phase 1), flickr30k (Phase 2)
-tests/          smoke test end-to-end trên CPU với dữ liệu giả
+configs/        base, cifar_simclr (Phase 0), synthetic, trifeature (Phase 1), flickr30k + coco (Phase 2),
+                mmimdb (Phase 4)
+tests/          smoke test end-to-end trên CPU với dữ liệu giả; test_prepare chạy các converter trên archive giả
 ```
 
 ## Ánh xạ thí nghiệm sang giả thuyết
@@ -43,10 +44,12 @@ tests/          smoke test end-to-end trên CPU với dữ liệu giả
 | 1b Trifeature | `--grid method.name=...`, `augment.m1.*`, `data.trifeature.shortcut_bits`, `method.fusion.name`, `method.common_ratio`, `method.shared_ratio`, `method.independence` | G1 (R/U/S), G2, L3, L4, L10 |
 | 1c MI check | `python -m mmfcl.experiments.mi_check` | L8 |
 | 2 Flickr30k | `--grid method.name=... augment.m1.cross=light,simclr data.text.cross=none,eda,multi_caption data.text.hard_negatives=false,true` | G1–G4, L1, L2, L6, L12 |
+| 2b COCO Karpathy | `sweep --config configs/coco.yaml --grid method.name=...` | G1–G4 ở quy mô 113k ảnh; COCO 5k chuẩn |
+| 4 MM-IMDb | `sweep --config configs/mmimdb.yaml --grid method.name=...`, `method.fusion.name=linear,transformer` | Synergy trên ảnh–text thật (weighted-F1, so với CoMM) |
 
 ## Dữ liệu
 
-Các bộ được chọn để vừa Colab và Drive free 15 GB. Tất cả tải bằng `gdown` vào `MyDrive/mmfcl/data/raw/`:
+Tất cả tải bằng `gdown` vào `MyDrive/mmfcl/data/raw/` (tổng khoảng 45 GB raw + khoảng 15 GB cache):
 
 | Dataset | Dùng cho | Nguồn |
 |---|---|---|
@@ -55,11 +58,18 @@ Các bộ được chọn để vừa Colab và Drive free 15 GB. Tất cả t�
 | coco_val2017 | retrieval 5k, ảnh của SugarCrepe | images.cocodataset.org |
 | aro | VG-Relation / VG-Attribution | Google-Drive ID từ repo ARO chính thức |
 | sugarcrepe | 7 subset hard negative | GitHub RAIVNLab/sugar-crepe |
+| coco_karpathy | pretrain 113k ảnh + retrieval COCO 5k chuẩn | Karpathy split (bản JSON của BLIP) + zip train2014/val2014 |
+| mmimdb | Phase 4: synergy, 23 thể loại multilabel | archive.org `mmimdb.tar.gz` (Arevalo et al.) |
 
-Synthetic và Trifeature được sinh bằng code. Không đưa vào: CC3M/12M, DataComp, MM-IMDb, Winoground (quá lớn hoặc gated). Lưu ý: COCO 5k ở đây là **val2017**, không phải Karpathy test 5k.
+Synthetic và Trifeature được sinh bằng code. Không đưa vào: CC3M/12M và DataComp (phải crawl URL, cần A100), Winoground (gated).
+Có hai bộ eval COCO 5k khác nhau: `retrieval:coco` là **val2017**, còn `retrieval:coco_karpathy` là **Karpathy test 5k** (so được với paper).
+Khi pretrain trên COCO Karpathy, ảnh trùng với val2017 bị loại khỏi tập train (`data.exclude_val2017`) để SugarCrepe không bị rò rỉ. Cần prepare `coco_val2017` trước.
+Ổ local của Colab chỉ khoảng 80–100 GB, nên chuẩn bị từng bộ lớn một: archive được copy tạm về `/content` rồi xoá sau khi cache xong.
 
 ```bash
 python -m mmfcl.data.prepare --datasets cifar10 cifar100 flickr30k coco_val2017 aro sugarcrepe
+python -m mmfcl.data.prepare --datasets coco_karpathy
+python -m mmfcl.data.prepare --datasets mmimdb
 ```
 
 ## Chạy
@@ -69,6 +79,7 @@ python -m mmfcl.run   --config configs/trifeature.yaml method.name=comm seed=0
 python -m mmfcl.sweep --config configs/trifeature.yaml --grid method.name=clip,slip,comm seed=0,1,2
 python -m mmfcl.experiments.aggregate --exp phase1_trifeature --metrics "backbone/*" "fused/*"
 python tests/test_smoke.py      # khoảng 3–5 phút trên CPU, dữ liệu giả
+python tests/test_prepare.py    # converter COCO Karpathy / MM-IMDb trên archive giả
 ```
 
 Mỗi run ghi `config.yaml`, `history.jsonl`, `last.pt` và `results.json` (cùng phổ trị riêng `spectrum_*.npy`) vào `MyDrive/mmfcl/outputs/<exp>/<run>/`. Run đã có `results.json` sẽ được bỏ qua. Run bị ngắt sẽ resume từ `last.pt`.
