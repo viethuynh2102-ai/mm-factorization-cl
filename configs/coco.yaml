@@ -1,0 +1,16 @@
+# Phase 2 (COCO) - image-text pretraining from scratch on COCO 2014, Karpathy split
+# (113k train images x 5 captions; train images that appear in COCO val2017 are removed by
+#  default because val2017 is used for SugarCrepe + val2017 retrieval -> no test leakage)
+_base_: flickr30k.yaml
+exp_name: phase2_coco
+data:
+  name: coco_karpathy
+  exclude_val2017: true
+trainer:
+  epochs: 30
+  eval_every: 5
+eval:
+  tasks: [retrieval:coco_karpathy, retrieval:flickr30k, retrieval:coco, zeroshot:cifar10, zeroshot:cifar100,
+          linear:cifar10, linear:cifar100, aro, sugarcrepe, geometry, independence]
+  monitor_tasks: [retrieval:coco_karpathy]
+  max_retrieval_images: 0

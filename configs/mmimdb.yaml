@@ -1,0 +1,31 @@
+# Phase 4 - synergy on real image-text data: MM-IMDb (poster + plot -> 23 genres, multilabel)
+# CoMM protocol: self-supervised pretraining on MM-IMDb train, then a linear multilabel probe on
+# frozen pair features; report weighted / macro F1 on test (CoMM: SimCLR 40.35, CLIP 54.49,
+# SLIP 56.54, CoMM 61.48 weighted-F1 - with their encoders, so compare trends, not absolutes)
+_base_: flickr30k.yaml
+exp_name: phase4_mmimdb
+data:
+  name: mmimdb
+  tokenizer: {name: word, min_freq: 3, max_len: 128}
+  text:
+    cross: none
+    views: eda
+    n_views: 2
+    hard_negatives: false
+model:
+  image_size: 128
+  encoders:
+    m1: {name: resnet18}
+    m2: {name: text_transformer, width: 256, layers: 4, heads: 4, max_len: 128}
+augment:
+  m1: {cross: light, self: simclr, unique: unique, fused: simclr}
+trainer:
+  epochs: 100
+  batch_size: 256
+  warmup_epochs: 5
+  save_every: 5
+  eval_every: 0
+eval:
+  tasks: [mmimdb, geometry, independence]
+  monitor_tasks: []
+  probe_epochs: 100
