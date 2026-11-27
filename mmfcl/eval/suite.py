@@ -28,7 +28,7 @@ from ..data.datasets import (ArrayImageDataset, ImageTextCorpus, RetrievalSet, _
 from ..data.registry import SUGARCREPE_SUBSETS
 from ..data.trifeature import load_trifeature
 from ..losses import linear_cka, normalized_hsic
-from ..utils.misc import to_device
+from ..utils.misc import native_bf16, to_device
 from .metrics import (alignment, choice_accuracy, effective_rank, modality_gap, retrieval_metrics, spectrum,
                       uniformity)
 from .probes import knn_accuracy, linear_probe, multilabel_probe, ridge_r2
@@ -46,7 +46,7 @@ class Evaluator:
         self._cache: Dict[str, object] = {}
         self.dtype = None
         if device.type == "cuda":
-            self.dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            self.dtype = torch.bfloat16 if native_bf16() else torch.float16
 
     # ------------------------------------------------------------------ helpers
     def _autocast(self):

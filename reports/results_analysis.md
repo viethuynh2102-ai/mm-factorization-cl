@@ -8,7 +8,7 @@ Mọi con số đều đọc trực tiếp từ `results.json`. Nhận định n
 | Phase | Exp | Số run xong | Trạng thái |
 |---|---|---|---|
 | Dữ liệu | `data/` | 6/6 bộ | **Xong lúc 23:31**: cifar10, cifar100, flickr30k, coco_val2017, aro, sugarcrepe (chưa bật coco_karpathy, mmimdb) |
-| 0 | `phase0_simclr_cifar` | 0 | **đang chạy** run `seed=0` (bắt đầu 23:31, 200 epoch, dự kiến 2–2,5 giờ trên T4) |
+| 0 | `phase0_simclr_cifar` | 0 | ⚠️ run `seed=0` chạy **~8 phút/epoch** (kỳ vọng ~40 s); đã sửa code, **cần dừng và chạy lại** |
 | 1a | `phase1_synthetic` | 0 | chưa có kết quả |
 | 1b | `phase1_trifeature` | 0 | chưa có kết quả |
 | 1c | `mi_check` | 0 | chưa có kết quả |
@@ -18,7 +18,16 @@ Mọi con số đều đọc trực tiếp từ `results.json`. Nhận định n
 
 ## Phase 0: SimCLR trên CIFAR-10 (L1, L2, L4)
 
-_Đang chạy `seed=0` (run chuẩn, B=512, τ=0.2, 200 epoch)._
+_Run `seed=0` (B=512, τ=0.2, 200 epoch) chạy quá chậm, cần chạy lại sau khi `git pull`._
+
+**Bất thường về tốc độ.** `history.jsonl` cho thấy epoch 1 kết thúc lúc 16:39 UTC và epoch 2 lúc 16:47 UTC, tức khoảng 8 phút/epoch. Với 200 epoch, run sẽ mất khoảng 27 giờ, chậm hơn kỳ vọng khoảng 12 lần. Loss vẫn giảm bình thường (5,97 → 5,06; log(2·512−1) ≈ 6,93), nên đây là vấn đề tốc độ chứ không phải lỗi học.
+
+Nguyên nhân có khả năng nhất (đã sửa ở commit `fix: …`):
+1. **AMP chọn bf16 trên T4.** `torch.cuda.is_bf16_supported()` trả về True trên T4 nhờ *emulation*, nên autocast chạy bf16 giả lập, chậm hơn fp16 nhiều lần. Code giờ chỉ dùng bf16 khi GPU có compute capability ≥ 8 (A100/L4), còn lại dùng fp16 + GradScaler.
+2. **CIFAR đọc mmap trực tiếp từ Drive**, nên mỗi batch là hàng trăm lần đọc ngẫu nhiên qua FUSE. Code giờ copy file về local trước, giống các bộ khác.
+
+Ngoài ra, mỗi epoch giờ ghi thêm `epoch_sec` và `samples_per_sec` vào `history.jsonl`, và dòng `[trainer] device=… amp=…` được in lúc bắt đầu, để kiểm tra nhanh.
+Lưu ý: lỗi bf16 ảnh hưởng **mọi phase** chạy trên T4, nên các run khác (nếu đã bắt đầu) cũng nên chạy lại.
 
 Mốc tham chiếu khi đọc kết quả: SimCLR với ResNet-18 trên CIFAR-10 sau 200 epoch thường đạt khoảng 80–85% kNN và 85–88% linear (các bản tái lập công khai; paper gốc báo cáo khoảng 94% với ResNet-50 sau 1000 epoch). Nếu kết quả thấp hơn nhiều so với mốc này thì là dấu hiệu có lỗi trong pipeline (augmentation, LR scaling, BN).
 
@@ -68,3 +77,4 @@ _Chưa có kết quả._
     - CIFAR-100 cũng tải mất khoảng 20 phút (máy chủ toronto chậm).
 
   Phase 0 `seed=0` bắt đầu lúc 23:31.
+- 2026-11-28 00:10: phát hiện Phase 0 chạy ~8 phút/epoch (2 epoch trong 16 phút). Đã sửa AMP (bf16 bị emulate trên T4 → chuyển sang fp16) và chuyển CIFAR sang đọc từ bản copy local; đã chạy lại smoke test và qua. Cần: dừng cell Phase 0, chạy lại cell setup (`git pull`), rồi chạy lại Phase 0. Run cũ chưa có `last.pt`, nên sẽ bắt đầu lại từ đầu; `history.jsonl` cũ được tự động xoá.

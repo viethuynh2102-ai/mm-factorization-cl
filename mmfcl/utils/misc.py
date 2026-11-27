@@ -23,6 +23,15 @@ def get_device(pref: str = "auto") -> torch.device:
     return torch.device(pref)
 
 
+def native_bf16() -> bool:
+    """bf16 autocast only on GPUs with native bf16 (Ampere+, sm >= 80).
+
+    torch.cuda.is_bf16_supported() also returns True on T4 / V100 via *emulation*, which makes
+    bf16 autocast many times slower than fp16 there.
+    """
+    return torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8
+
+
 def to_device(obj: Any, device: torch.device) -> Any:
     if torch.is_tensor(obj):
         return obj.to(device, non_blocking=True)

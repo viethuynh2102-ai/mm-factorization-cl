@@ -16,14 +16,14 @@ import torch
 from torch.utils.data import DataLoader
 
 from ..data.collate import seed_worker
-from ..utils.misc import Timer, to_device
+from ..utils.misc import Timer, native_bf16, to_device
 from .optim import build_optimizer, cosine_with_warmup
 
 
 def amp_dtype(device: torch.device, pref: str = "auto"):
     if device.type != "cuda" or pref in (False, "none", "off"):
         return None
-    if pref == "bf16" or (pref == "auto" and torch.cuda.is_bf16_supported()):
+    if pref == "bf16" or (pref == "auto" and native_bf16()):
         return torch.bfloat16
     return torch.float16
 
@@ -64,6 +64,8 @@ class Trainer:
 
     def maybe_resume(self):
         if not os.path.exists(self.ckpt):
+            if os.path.exists(self.hist_path):  # fresh start: drop history of an aborted attempt
+                os.remove(self.hist_path)
             return
         st = torch.load(self.ckpt, map_location=self.device)
         self.method.load_state_dict(st["model"])
@@ -85,9 +87,12 @@ class Trainer:
         eval_every = self.tcfg.get("eval_every", 0)
         save_every = self.tcfg.get("save_every", 1)
         timer, skipped = Timer(), 0
+        dev = torch.cuda.get_device_name(0) if self.device.type == "cuda" else "cpu"
+        print(f"[trainer] device={dev} amp={self.dtype} steps/epoch={len(self.loader)}", flush=True)
         for epoch in range(self.start_epoch, self.epochs):
             self.method.train()
             agg, n = {}, 0
+            ep_timer = Timer()
             for batch in self.loader:
                 lr = self.base_lr * cosine_with_warmup(self.step, self.total, self.warmup, final_ratio)
                 for g in self.opt.param_groups:
@@ -117,7 +122,10 @@ class Trainer:
                     msg = " ".join(f"{k}={float(v):.4f}" for k, v in logs.items())
                     print(f"[ep {epoch + 1}/{self.epochs} step {self.step}/{self.total}] lr={lr:.2e} {msg} "
                           f"({timer.elapsed() / 60:.1f} min)", flush=True)
-            rec = {"epoch": epoch + 1, "step": self.step, **{k: v / max(1, n) for k, v in agg.items()},
+            ep_sec = ep_timer.elapsed()
+            rec = {"epoch": epoch + 1, "step": self.step, "epoch_sec": round(ep_sec, 1),
+                   "samples_per_sec": round(n * self.tcfg.batch_size / max(ep_sec, 1e-6), 1),
+                   **{k: v / max(1, n) for k, v in agg.items()},
                    **self.method.extra_logs()}
             if self.monitor is not None and eval_every and ((epoch + 1) % eval_every == 0):
                 rec["monitor"] = self.monitor(self.method)

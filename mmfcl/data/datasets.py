@@ -47,7 +47,7 @@ class ArrayImageDataset(Dataset):
 
 def load_cifar(name: str, split: str, max_items: int = 0) -> ArrayImageDataset:
     root = paths.prepared_dir(name)
-    x = np.load(_need(os.path.join(root, f"{split}_x.npy"), name), mmap_mode="r")
+    x = load_images(_need(os.path.join(root, f"{split}_x.npy"), name))  # local copy (Drive random reads are slow)
     y = np.load(os.path.join(root, f"{split}_y.npy"))
     if max_items:
         x, y = x[:max_items], y[:max_items]
