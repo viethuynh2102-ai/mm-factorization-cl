@@ -3,9 +3,13 @@
     "mmfcl": "1bN-wdCEypy7KBrHXzgRRsZSBg76cUhxK",
     "outputs": "1QIOiBTDmUyAwBrvV1SRSBEWbgIbWvx4i",
     "data": "1Fdg9g80W17oG8WMMrH0aKfHW6J01HU7q",
-    "prepared": "196WOg8K-L0WzJf1FefGff59qI6SUXJet"
+    "prepared": "196WOg8K-L0WzJf1FefGff59qI6SUXJet",
+    "phase0_simclr_cifar": "1fMOfr-U_pk31o7zOGHg3Ey6hB-_0gwt9"
   },
   "mirror_dir": ".cache/drive_outputs",
-  "last_check_utc": "2026-11-27T16:12:00Z",
-  "synced_results": {}
+  "last_check_utc": "2026-11-27T16:47:00Z",
+  "synced_results": {},
+  "running": {
+    "phase0_simclr_cifar/seed=0": "started 2026-11-27T16:31Z"
+  }
 }

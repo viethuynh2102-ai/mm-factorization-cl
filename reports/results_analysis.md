@@ -7,8 +7,8 @@ Mọi con số đều đọc trực tiếp từ `results.json`. Nhận định n
 
 | Phase | Exp | Số run xong | Trạng thái |
 |---|---|---|---|
-| Dữ liệu | `data/` | — | CIFAR-10 đã tải và cache xong (23:01); đang tải CIFAR-100 |
-| 0 | `phase0_simclr_cifar` | 0 | chưa có kết quả |
+| Dữ liệu | `data/` | 6/6 bộ | **Xong lúc 23:31**: cifar10, cifar100, flickr30k, coco_val2017, aro, sugarcrepe (chưa bật coco_karpathy, mmimdb) |
+| 0 | `phase0_simclr_cifar` | 0 | **đang chạy** run `seed=0` (bắt đầu 23:31, 200 epoch, dự kiến 2–2,5 giờ trên T4) |
 | 1a | `phase1_synthetic` | 0 | chưa có kết quả |
 | 1b | `phase1_trifeature` | 0 | chưa có kết quả |
 | 1c | `mi_check` | 0 | chưa có kết quả |
@@ -18,7 +18,9 @@ Mọi con số đều đọc trực tiếp từ `results.json`. Nhận định n
 
 ## Phase 0: SimCLR trên CIFAR-10 (L1, L2, L4)
 
-_Chưa có kết quả._
+_Đang chạy `seed=0` (run chuẩn, B=512, τ=0.2, 200 epoch)._
+
+Mốc tham chiếu khi đọc kết quả: SimCLR với ResNet-18 trên CIFAR-10 sau 200 epoch thường đạt khoảng 80–85% kNN và 85–88% linear (các bản tái lập công khai; paper gốc báo cáo khoảng 94% với ResNet-50 sau 1000 epoch). Nếu kết quả thấp hơn nhiều so với mốc này thì là dấu hiệu có lỗi trong pipeline (augmentation, LR scaling, BN).
 
 ## Phase 1a: Synthetic có ground truth (G1, L5)
 
@@ -58,3 +60,11 @@ _Chưa có kết quả._
 
 - 2026-11-27 22:4x: tạo file. Trên Drive mới có `data/raw/cifar10` (đang tải), `outputs/` còn trống.
 - 2026-11-27 23:12: CIFAR-10 xong (`prepared/cifar10`: train_x 153,6 MB, test_x 30,7 MB, classes.json). Tải từ cs.toronto.edu chậm (~95 KB/s, khoảng 30 phút cho 170 MB), nên CIFAR-100 sẽ mất thời gian tương tự. Chưa có run nào trong `outputs/`.
+- 2026-11-27 23:47: dữ liệu đã chuẩn bị xong toàn bộ, kích thước cache khớp kỳ vọng:
+    - Flickr30k: 31.014 ảnh = Karpathy 29k/1.014/1k; `images_144.npy` 1,93 GB; zip 4,39 GB tải trong khoảng 6 phút.
+    - COCO val2017: 5.000 ảnh.
+    - ARO: 5.000 item mỗi subset (VG-R, VG-A).
+    - SugarCrepe: 7 file json.
+    - CIFAR-100 cũng tải mất khoảng 20 phút (máy chủ toronto chậm).
+
+  Phase 0 `seed=0` bắt đầu lúc 23:31.
