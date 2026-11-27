@@ -90,6 +90,22 @@ def test_flickr_all_methods():
         assert "zeroshot_cifar10" in r and "modality_gap" in r
 
 
+SMALL_IT = FAST + ["trainer.batch_size=16", "model.image_size=32", "model.encoders.m1.name=convnet",
+                   "model.encoders.m1.width=8", "model.encoders.m2.width=32", "model.encoders.m2.layers=1",
+                   "eval.monitor_tasks=[]"]
+
+
+def test_coco_karpathy():
+    r = _ok(run(os.path.join(CFG, "coco.yaml"), SMALL_IT + ["method.name=slip"]))
+    assert "coco_karpathy_rsum" in r and "flickr30k_rsum" in r and "sugarcrepe_mean" in r, r.keys()
+
+
+def test_mmimdb():
+    for m in ["clip", "comm", "factorclip"]:
+        r = _ok(run(os.path.join(CFG, "mmimdb.yaml"), SMALL_IT + [f"method.name={m}"]))
+        assert "mmimdb/backbone/f1_weighted" in r, r.keys()
+
+
 def test_resume():
     args = FAST + ["data.synthetic.n_train=512", "data.synthetic.n_test=256", "trainer.batch_size=128",
                    "trainer.epochs=2", "trainer.save_every=1"]
@@ -100,7 +116,7 @@ def test_resume():
 
 if __name__ == "__main__":
     for fn in [test_components, test_synthetic_all_methods, test_trifeature, test_cifar_simclr,
-               test_flickr_all_methods, test_resume]:
+               test_flickr_all_methods, test_coco_karpathy, test_mmimdb, test_resume]:
         print(f"===== {fn.__name__}")
         fn()
     print("ALL OK")

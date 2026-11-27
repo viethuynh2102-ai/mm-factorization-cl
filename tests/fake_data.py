@@ -44,6 +44,22 @@ def make(root: str, size: int = 144, n_img: int = 96):
         items = {str(i): {"filename": fns[i], "caption": _caps(rng, 1)[0], "negative_caption": _caps(rng, 1)[0]}
                  for i in range(20)}
         json.dump(items, open(os.path.join(d, f"{s}.json"), "w"))
+    # coco karpathy (image ids 0..19 overlap the fake val2017 ids -> exercised by exclude_val2017)
+    d = os.path.join(root, "prepared", "coco_karpathy")
+    os.makedirs(d, exist_ok=True)
+    np.save(os.path.join(d, f"images_{size}.npy"), rng.integers(0, 255, (n_img, size, size, 3), dtype=np.uint8))
+    json.dump({"filenames": [f"train2014/COCO_train2014_{i:012d}.jpg" for i in range(n_img)],
+               "image_ids": list(range(n_img)), "captions": [_caps(rng, 5) for _ in range(n_img)],
+               "split": split}, open(os.path.join(d, "meta.json"), "w"))
+    # mmimdb
+    d = os.path.join(root, "prepared", "mmimdb")
+    os.makedirs(d, exist_ok=True)
+    np.save(os.path.join(d, f"images_{size}.npy"), rng.integers(0, 255, (n_img, size, size, 3), dtype=np.uint8))
+    lab = (rng.random((n_img, 23)) < 0.2).astype(np.uint8)
+    lab[:, 0] = 1
+    np.save(os.path.join(d, "labels.npy"), lab)
+    json.dump({"filenames": [f"{i:07d}" for i in range(n_img)], "captions": [_caps(rng, 2) for _ in range(n_img)],
+               "split": split, "genres": [f"g{i}" for i in range(23)]}, open(os.path.join(d, "meta.json"), "w"))
     # aro
     d = os.path.join(root, "prepared", "aro")
     os.makedirs(d, exist_ok=True)
